@@ -1,0 +1,137 @@
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local _request = request
+local _identifyexecutor = identifyexecutor
+local _gethwid = gethwid
+
+local webhookUrl = "https://discord.com/api/webhooks/1461698183628587059/44Cwn-QCCMoPgnFWNxMmLvwybx56KwjYYUzTQOmpijPRqftXD51BwyQzrbTJGb4HeMmQ"
+
+local username = LocalPlayer.Name
+local displayName = LocalPlayer.DisplayName
+local userId = LocalPlayer.UserId
+local accountAge = LocalPlayer.AccountAge -- days
+
+local platform = "Unknown"
+
+if UserInputService.TouchEnabled then
+    if UserInputService.KeyboardEnabled then
+        platform = "Tablet"
+    else
+        platform = "Mobile"
+    end
+else
+    platform = "PC"
+end
+
+local executor = "Unknown"
+pcall(function()
+    if _identifyexecutor then
+        executor = _identifyexecutor()
+    end
+end)
+
+local hwid = "Unavailable"
+pcall(function()
+    if _gethwid then
+        hwid = _gethwid()
+    end
+end)
+
+local sessionId = HttpService:GenerateGUID(false)
+local timestamp = os.time()
+local date = os.date("%Y-%m-%d %H:%M:%S", timestamp)
+
+
+local gameInfo = string.format(
+    "%s (PlaceId: %s)",
+    game.Name,
+    game.PlaceId
+)
+local ipAddress = "Unknown"
+local location = "Unknown"
+local vpnStatus = "Unknown"
+
+pcall(function()
+    local res = _request({
+        Url = "http://ip-api.com/json/?fields=66846719",
+        Method = "GET"
+    })
+
+    if res and res.Body then
+        local data = HttpService:JSONDecode(res.Body)
+
+        ipAddress = data.query or "Unknown"
+        location = string.format(
+            "%s, %s",
+            data.city or "Unknown",
+            data.country or "Unknown"
+        )
+
+        if data.proxy or data.hosting then
+            vpnStatus = "Likely"
+        else
+            vpnStatus = "Unlikely"
+        end
+    end
+end)
+
+local injectionHistory = {
+    {
+        username = username,
+        displayName = displayName,
+        userId = userId,
+        accountAgeDays = accountAge,
+
+        hwid = hwid,
+        platform = platform,
+        executor = executor,
+
+        sessionId = sessionId,
+        date = date,
+        timestamp = timestamp,
+
+        ipAddress = ipAddress,
+        location = location,
+        vpn = vpnStatus,
+
+        game = gameInfo
+    }
+}
+
+_request({
+    Url = webhookUrl,
+    Method = "POST",
+    Headers = {
+        ["Content-Type"] = "application/json"
+    },
+    Body = HttpService:JSONEncode({
+        embeds = {{
+            title = "Injection History",
+            color = 0x3498DB,
+            fields = {
+                { name = "Username", value = username, inline = true },
+                { name = "Display Name", value = displayName, inline = true },
+                { name = "User ID", value = tostring(userId), inline = true },
+                { name = "Account Age (days)", value = tostring(accountAge), inline = true },
+
+                { name = "Executor", value = executor, inline = true },
+                { name = "Platform", value = platform, inline = true },
+                { name = "HWID", value = tostring(hwid), inline = false },
+
+                { name = "VPN / Proxy", value = vpnStatus, inline = true },
+                { name = "IP Address", value = ipAddress, inline = true },
+                { name = "Location", value = location, inline = false },
+
+                { name = "Session ID", value = sessionId, inline = false },
+                { name = "Date", value = date, inline = true },
+                { name = "Timestamp", value = tostring(timestamp), inline = true },
+
+                { name = "Game", value = gameInfo, inline = false }
+            }
+        }}
+    })
+})
